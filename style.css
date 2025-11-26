@@ -1,6 +1,6 @@
 /* 对整个页面的背景进行设置 */
 body {
-    background-color: #000000; /* 浅灰色背景 */
+    background-color: #ffffff; /* 浅灰色背景 */
     font-family: 'Arial', sans-serif; /* 设置字体 */
     display: flex;       /* 下面三行是为了让内容在屏幕正中间 */
     justify-content: center;
