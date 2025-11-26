@@ -1,0 +1,49 @@
+/* 对整个页面的背景进行设置 */
+body {
+    background-color: #000000; /* 浅灰色背景 */
+    font-family: 'Arial', sans-serif; /* 设置字体 */
+    display: flex;       /* 下面三行是为了让内容在屏幕正中间 */
+    justify-content: center;
+    align-items: center;
+    height: 100vh;       /* 视口高度 */
+    margin: 0;
+}
+
+/* 对 HTML 中 class="card" 的那个 div 进行装修 */
+.card {
+    background-color: white; /* 白色卡片背景 */
+    width: 300px;            /* 宽度 */
+    padding: 30px;           /*以此撑开内部空间 */
+    border-radius: 15px;     /* 圆角 */
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1); /* 加上阴影，更有立体感 */
+    text-align: center;      /* 文字居中 */
+}
+
+/* 专门装修 h1 标题 */
+h1 {
+    color: #333;
+    font-size: 24px;
+}
+
+/* 专门装修段落文字 */
+p {
+    color: #666;
+    line-height: 1.6;
+}
+
+/* 专门装修按钮 */
+button {
+    background-color: #007bff; /* 蓝色背景 */
+    color: white;              /* 白色文字 */
+    border: none;              /* 去掉丑陋的默认边框 */
+    padding: 10px 20px;        /* 按钮大小 */
+    border-radius: 5px;        /* 按钮圆角 */
+    cursor: pointer;           /* 鼠标放上去变小手 */
+    font-size: 16px;
+    transition: background 0.3s; /* 让颜色变化有动画效果 */
+}
+
+/* 当鼠标悬停在按钮上时的样式 */
+button:hover {
+    background-color: #0056b3; /* 变深蓝色 */
+}
