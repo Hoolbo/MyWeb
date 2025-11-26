@@ -2,21 +2,453 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>我的第一个网页</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>贪吃噜噜</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bgDark: '#2D3748', // 用于弹窗背景
+                        pixelYellow: '#F6D137', // 蛇身黄色
+                        pixelGreenBg: '#59C135', // 网格背景绿
+                        pixelGreenLine: '#45A127', // 网格线绿
+                        pixelWall: '#3D3D3D', // 墙壁灰
+                    },
+                    fontFamily: {
+                        pixel: ['"Press Start 2P"', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        pulse: {
+                            '0%, 100%': { transform: 'scale(1)' },
+                            '50%': { transform: 'scale(1.05)' },
+                        }
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            /* 更强烈的像素文字描边 */
+            .text-shadow-pixel {
+                text-shadow: 2px 2px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000;
+            }
+            /* 厚重的灰色砖墙边框 */
+            .pixel-wall-border {
+                border-width: 12px;
+                border-color: #3D3D3D;
+                border-style: solid;
+                box-shadow: inset 0 0 0 2px #222, 0 0 0 2px #222; /* 增加立体感 */
+            }
+            /* 绿色像素网格背景 */
+            .grid-pattern-green {
+                background-color: #59C135;
+                background-image: linear-gradient(#45A127 2px, transparent 2px),
+                                  linear-gradient(90deg, #45A127 2px, transparent 2px);
+                background-size: 30px 30px; /* 与 gridSize 保持一致 */
+                background-position: -1px -1px; /* 对齐网格线 */
+            }
+            .pixel-button {
+                @apply font-pixel text-sm md:text-base py-2 px-4 rounded-sm transition-all duration-200 
+                       bg-pixelYellow text-black border-4 border-black
+                       hover:scale-105 active:scale-95 shadow-[4px_4px_0_0_#000];
+            }
+            .touch-button {
+                @apply w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center
+                       bg-pixelYellow/90 text-black text-2xl md:text-3xl border-4 border-black
+                       hover:bg-pixelYellow active:scale-90 transition-all duration-200 shadow-[2px_2px_0_0_#000];
+            }
+            /* 移除旧的 score-card 样式，改用纯文字 */
+            .score-text {
+                @apply font-pixel text-white text-shadow-pixel text-lg md:text-xl leading-tight;
+            }
+            .game-over-modal {
+                @apply fixed inset-0 bg-black/80 backdrop-blur-sm z-50 text-center p-4;
+            }
+            .modal-content {
+                @apply bg-bgDark p-6 md:p-8 rounded-lg border-4 border-black max-w-md w-full;
+            }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="bg-gray-900 min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden">
 
-    <div class="card">
-        <h1>你好，小猪宝！</h1>
+    <div class="relative">
+        <div class="absolute -top-16 left-0 text-left">
+            <div id="score" class="score-text mb-2">SCORE: 0</div>
+            <div id="level" class="score-text">LEVEL: 1</div>
+        </div>
         
-        <p>这是我编写的第一个网页结构。</p>
-        <p>虽然只有几行代码，但它已经具备了网页的基础。</p>
-
-	<button id="myBtn">点击我</button>
-
-	<script src="script.js"></script>
+        <canvas id="gameCanvas" class="grid-pattern-green pixel-wall-border rounded-none"></canvas>
     </div>
 
+    <div class="md:hidden flex justify-center items-center gap-4 mt-8">
+        <div class="flex flex-col items-center">
+            <button id="upBtn" class="touch-button"><i class="fa fa-arrow-up"></i></button>
+        </div>
+        <div class="flex gap-4">
+            <button id="leftBtn" class="touch-button"><i class="fa fa-arrow-left"></i></button>
+            <button id="downBtn" class="touch-button"><i class="fa fa-arrow-down"></i></button>
+            <button id="rightBtn" class="touch-button"><i class="fa fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div id="gameOverModal" class="game-over-modal hidden flex flex-col items-center justify-center" style="display: none;">
+        <div class="modal-content">
+            <h2 class="font-pixel text-2xl md:text-3xl text-pixelYellow text-shadow-pixel mb-4 animate-pulse-slow">GAME OVER</h2>
+            <p id="finalScore" class="font-pixel text-white text-xl mb-6"></p>
+            <button id="restartBtn" class="pixel-button">
+                <i class="fa fa-refresh mr-2"></i> RESTART
+            </button>
+        </div>
+    </div>
+
+    <div id="winModal" class="game-over-modal hidden flex flex-col items-center justify-center" style="display: none;">
+        <div class="modal-content">
+            <h2 class="font-pixel text-2xl md:text-3xl text-pixelYellow text-shadow-pixel mb-6 animate-pulse-slow">小小猪通关！</h2>
+            <p class="font-pixel text-white text-xl mb-8 text-center">你是最棒的猪猪宝!</p>
+            <button id="winRestartBtn" class="pixel-button">
+                <i class="fa fa-refresh mr-2"></i> PLAY AGAIN
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 加载图像资源 ---
+        // 【重要】请确保你的文件夹里有这两张图片，或者替换成网络链接
+        const snakeHeadImg = new Image();
+        // 这里使用一个在线占位图，请替换为你自己的 snake-head.png
+        snakeHeadImg.src = 'snake-head.png'; 
+        
+        const foodImg = new Image();
+        // 这里使用一个在线占位图，请替换为你自己的 food.png
+        foodImg.src = 'food.png';
+
+        let imagesLoaded = 0;
+        function checkImagesLoaded() {
+            imagesLoaded++;
+            if (imagesLoaded === 2) {
+                startGame(); // 图片都加载完了再开始游戏
+            }
+        }
+        snakeHeadImg.onload = checkImagesLoaded;
+        foodImg.onload = checkImagesLoaded;
+        // 如果图片加载失败，也勉强开始，避免卡死
+        snakeHeadImg.onerror = checkImagesLoaded;
+        foodImg.onerror = checkImagesLoaded;
+
+
+        // 游戏配置
+        const config = {
+            gridSize: 50,          // 网格大小，需要与 CSS 中的 background-size 匹配
+            initialSpeed: 200,     // 初始移动速度(ms)
+            speedIncrease: 5,     // 加速幅度
+            minSpeed: 50,          // 最小速度限制
+            winScore: 60          // 通关分数
+        };
+
+        // 游戏状态
+        let gameState = {
+            snake: [],
+            direction: 'right',
+            nextDirection: 'right',
+            food: {},
+            score: 0,
+            level: 1, // 新增等级
+            speed: config.initialSpeed,
+            gameLoop: null,
+            canvas: null,
+            ctx: null,
+            width: 0,
+            height: 0,
+            gridCols: 0,
+            gridRows: 0,
+            hasWon: false
+        };
+
+        // DOM元素
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const finalScoreElement = document.getElementById('finalScore');
+        const restartBtn = document.getElementById('restartBtn');
+        const winModal = document.getElementById('winModal');
+        const winRestartBtn = document.getElementById('winRestartBtn');
+        
+        const upBtn = document.getElementById('upBtn');
+        const downBtn = document.getElementById('downBtn');
+        const leftBtn = document.getElementById('leftBtn');
+        const rightBtn = document.getElementById('rightBtn');
+
+        // 初始化画布
+        function initCanvas() {
+            // 调整画布大小计算，减去边框和外边距
+            const maxWidth = window.innerWidth - 50;
+            const maxHeight = window.innerHeight - 200;
+            
+            const maxCols = Math.floor(maxWidth / config.gridSize);
+            const maxRows = Math.floor(maxHeight / config.gridSize);
+            
+            // 设置一个固定的合适大小，或者根据屏幕适配
+            const cols = Math.min(20, Math.max(10, maxCols));
+            const rows = Math.min(25, Math.max(15, maxRows));
+            
+            canvas.width = cols * config.gridSize;
+            canvas.height = rows * config.gridSize;
+            
+            gameState.canvas = canvas;
+            gameState.ctx = ctx;
+            gameState.width = canvas.width;
+            gameState.height = canvas.height;
+            gameState.gridCols = cols;
+            gameState.gridRows = rows;
+
+            // 设置绘图属性，确保像素清晰
+            ctx.imageSmoothingEnabled = false;
+        }
+
+        // 初始化游戏
+        function initGame() {
+            gameState = {
+                ...gameState,
+                snake: [],
+                direction: 'right',
+                nextDirection: 'right',
+                food: {},
+                score: 0,
+                level: 1,
+                speed: config.initialSpeed,
+                hasWon: false
+            };
+            
+            updateScoreBoard();
+            
+            // 创建初始蛇
+            const startX = Math.floor(gameState.gridCols / 2);
+            const startY = Math.floor(gameState.gridRows / 2);
+            
+            gameState.snake.push({ x: startX, y: startY });
+            gameState.snake.push({ x: startX - 1, y: startY });
+            gameState.snake.push({ x: startX - 2, y: startY });
+            
+            generateFood();
+            
+            if (gameState.gameLoop) clearInterval(gameState.gameLoop);
+            gameState.gameLoop = setInterval(gameLoop, gameState.speed);
+            
+            gameOverModal.classList.add('hidden');
+            gameOverModal.style.display = '';
+            winModal.classList.add('hidden');
+            winModal.style.display = '';
+        }
+
+        // 生成食物
+        function generateFood() {
+            let foodX, foodY;
+            let isOnSnake;
+            do {
+                isOnSnake = false;
+                foodX = Math.floor(Math.random() * gameState.gridCols);
+                foodY = Math.floor(Math.random() * gameState.gridRows);
+                for (const segment of gameState.snake) {
+                    if (segment.x === foodX && segment.y === foodY) {
+                        isOnSnake = true;
+                        break;
+                    }
+                }
+            } while (isOnSnake);
+            gameState.food = { x: foodX, y: foodY };
+        }
+
+        // --- 2. 修改：绘制蛇 ---
+        function drawSnake() {
+            const ctx = gameState.ctx;
+            const gridSize = config.gridSize;
+            
+            gameState.snake.forEach((segment, index) => {
+                if (index === 0) {
+                    // **蛇头：绘制图片**
+                    // 如果图片加载完成，就画图片；否则画一个替代的方块
+                    if (snakeHeadImg.complete && snakeHeadImg.naturalWidth !== 0) {
+                        ctx.drawImage(snakeHeadImg, segment.x * gridSize, segment.y * gridSize, gridSize, gridSize);
+                    } else {
+                        // 图片未加载时的后备方案
+                        ctx.fillStyle = '#F6D137';
+                        ctx.fillRect(segment.x * gridSize, segment.y * gridSize, gridSize, gridSize);
+                        ctx.strokeStyle = '#000';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(segment.x * gridSize + 1, segment.y * gridSize + 1, gridSize - 2, gridSize - 2);
+                    }
+                } else {
+                    // **蛇身：绘制黄色方块 + 黑色描边**
+                    ctx.fillStyle = '#F6D137'; // 像素黄
+                    ctx.fillRect(segment.x * gridSize, segment.y * gridSize, gridSize, gridSize);
+                    
+                    // 添加黑色内描边，增加复古感
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(segment.x * gridSize + 1, segment.y * gridSize + 1, gridSize - 2, gridSize - 2);
+                }
+            });
+        }
+
+        // --- 3. 修改：绘制食物 ---
+        function drawFood() {
+            const ctx = gameState.ctx;
+            const food = gameState.food;
+            const gridSize = config.gridSize;
+            
+            // **食物：绘制图片**
+            if (foodImg.complete && foodImg.naturalWidth !== 0) {
+                 // 可以加一个简单的上下浮动效果
+                const offset = Math.sin(Date.now() / 200) * 2;
+                ctx.drawImage(foodImg, food.x * gridSize, food.y * gridSize + offset, gridSize, gridSize);
+            } else {
+                // 图片未加载时的后备方案
+                ctx.fillStyle = '#FF4757';
+                ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize, gridSize);
+            }
+        }
+
+        // 更新记分板 (Score & Level)
+        function updateScoreBoard() {
+            scoreElement.textContent = `SCORE: ${gameState.score}`;
+            // 根据当前速度计算一个简单的等级
+            const currentLevel = Math.floor((config.initialSpeed - gameState.speed) / config.speedIncrease) + 1;
+            gameState.level = currentLevel;
+            levelElement.textContent = `LEVEL: ${currentLevel}`;
+        }
+
+        // 更新分数和游戏状态
+        function updateGameState() {
+            updateScoreBoard();
+            
+            // 检查通关
+            if (!gameState.hasWon && gameState.score >= config.winScore) {
+                gameState.hasWon = true;
+                showWinModal();
+            }
+        }
+
+        // 移动蛇
+        function moveSnake() {
+            const head = { ...gameState.snake[0] };
+            gameState.direction = gameState.nextDirection;
+            
+            switch(gameState.direction) {
+                case 'up': head.y--; break;
+                case 'down': head.y++; break;
+                case 'left': head.x--; break;
+                case 'right': head.x++; break;
+            }
+            
+            gameState.snake.unshift(head);
+            
+            // 吃到食物
+            if (head.x === gameState.food.x && head.y === gameState.food.y) {
+                gameState.score += 10;
+                
+                // 加速逻辑
+                if (gameState.speed > config.minSpeed) {
+                    gameState.speed -= config.speedIncrease;
+                    clearInterval(gameState.gameLoop);
+                    gameState.gameLoop = setInterval(gameLoop, gameState.speed);
+                }
+                
+                updateGameState();
+                generateFood();
+            } else {
+                gameState.snake.pop();
+            }
+        }
+
+        function checkCollision() {
+            const head = gameState.snake[0];
+            if (head.x < 0 || head.x >= gameState.gridCols || head.y < 0 || head.y >= gameState.gridRows) {
+                return true;
+            }
+            for (let i = 1; i < gameState.snake.length; i++) {
+                if (head.x === gameState.snake[i].x && head.y === gameState.snake[i].y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function gameLoop() {
+            // 清空画布 (背景由 CSS 处理，这里只需要清除上一帧的内容)
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            moveSnake();
+            
+            if (!gameState.hasWon && checkCollision()) {
+                endGame();
+                return;
+            }
+            
+            drawFood();
+            drawSnake();
+        }
+
+        function endGame() {
+            clearInterval(gameState.gameLoop);
+            finalScoreElement.textContent = `SCORE: ${gameState.score}`;
+            gameOverModal.classList.remove('hidden');
+        }
+
+        function showWinModal() {
+            clearInterval(gameState.gameLoop);
+            winModal.classList.remove('hidden');
+        }
+
+        function handleKeydown(e) {
+            if (gameState.hasWon) return;
+            switch(e.key) {
+                case 'ArrowUp': if (gameState.direction !== 'down') gameState.nextDirection = 'up'; break;
+                case 'ArrowDown': if (gameState.direction !== 'up') gameState.nextDirection = 'down'; break;
+                case 'ArrowLeft': if (gameState.direction !== 'right') gameState.nextDirection = 'left'; break;
+                case 'ArrowRight': if (gameState.direction !== 'left') gameState.nextDirection = 'right'; break;
+            }
+        }
+
+        function initTouchControls() {
+            upBtn.addEventListener('click', () => { if (gameState.direction !== 'down') gameState.nextDirection = 'up'; });
+            downBtn.addEventListener('click', () => { if (gameState.direction !== 'up') gameState.nextDirection = 'down'; });
+            leftBtn.addEventListener('click', () => { if (gameState.direction !== 'right') gameState.nextDirection = 'left'; });
+            rightBtn.addEventListener('click', () => { if (gameState.direction !== 'left') gameState.nextDirection = 'right'; });
+        }
+
+        function initEventListeners() {
+            document.addEventListener('keydown', handleKeydown);
+            restartBtn.addEventListener('click', initGame);
+            winRestartBtn.addEventListener('click', initGame);
+            initTouchControls();
+            window.addEventListener('resize', () => {
+                clearInterval(gameState.gameLoop);
+                initCanvas();
+                initGame();
+            });
+        }
+
+        function startGame() {
+            initCanvas();
+            initEventListeners();
+            initGame();
+        }
+        
+        // 页面加载完成后，先检查图片，图片加载好会自动调用 startGame
+        // 如果没有图片，建议注释掉上面的图片加载逻辑，直接取消注释下面这一行：
+        // document.addEventListener('DOMContentLoaded', startGame);
+
+    </script>
 </body>
 </html>
